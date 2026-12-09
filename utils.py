@@ -1,4 +1,4 @@
-"""Data, training, benchmark, and plotting helpers for the MA-PFN demo."""
+"""Data, training, benchmark, and plotting helpers for the MA-EFN demo."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
-from models import HybridEMDLoss, MAPFN, PFN
+from models import HybridEMDLoss, MAEFN, EFN
 
 
-MODEL_LABELS = {"ma_pfn": "MA-PFN", "pfn": "PFN"}
-MODEL_COLORS = {"ma_pfn": "#0072B2", "pfn": "#D55E00"}
-MODEL_ARCHITECTURES = {"ma_pfn": "joint", "pfn": "baseline"}
+MODEL_LABELS = {"ma_efn": "MA-EFN", "efn": "EFN"}
+MODEL_COLORS = {"ma_efn": "#0072B2", "efn": "#D55E00"}
+MODEL_ARCHITECTURES = {"ma_efn": "joint", "efn": "baseline"}
 DATA_SPLITS = ("train", "val", "test")
 TUTORIAL_SUBSET_FILENAME = "ma_pfn_tutorial.npz"
 
@@ -63,7 +63,7 @@ def make_model(name: str, config: WorkflowConfig) -> nn.Module:
 
     if name not in MODEL_LABELS:
         raise ValueError(f"Unknown model name: {name}")
-    model_class: type[nn.Module] = MAPFN if name == "ma_pfn" else PFN
+    model_class: type[nn.Module] = MAEFN if name == "ma_efn" else EFN
     return model_class(
         input_dim=4,
         latent_dim=config.latent_dim,
@@ -550,21 +550,17 @@ def build_event_latent_cache(
     model: nn.Module, events: np.ndarray, device: torch.device
 ) -> EventLatentCache:
     """Transfer and encode each unique event before evaluating any pairs.
-
-    MA-PFN does not expose the event tag to its particle encoder, so one shared
-    latent bank serves both pair roles. The stock PFN learns the tag, requiring
-    one cached bank for the ``-1`` role and one for the ``+1`` role.
     """
 
     event_tensor = torch.from_numpy(
         np.ascontiguousarray(events, dtype=np.float32)
     ).to(device)
     with torch.inference_mode():
-        if isinstance(model, PFN):
+        if isinstance(model, EFN):
             first = model.encode_events(event_tensor, event_id=-1.0)
             second = model.encode_events(event_tensor, event_id=1.0)
             return EventLatentCache(first, second, encoding_passes=2)
-        if not isinstance(model, MAPFN):
+        if not isinstance(model, MAEFN):
             raise TypeError(
                 f"Cached inference is unsupported for {type(model).__name__}"
             )
@@ -595,10 +591,10 @@ def _encode_banked_event_tensors(
     second_events: torch.Tensor,
 ) -> EventLatentCache:
     with torch.inference_mode():
-        if isinstance(model, PFN):
+        if isinstance(model, EFN):
             first = model.encode_events(first_events, event_id=-1.0)
             second = model.encode_events(second_events, event_id=1.0)
-        elif isinstance(model, MAPFN):
+        elif isinstance(model, MAEFN):
             first = model.encode_events(first_events)
             second = model.encode_events(second_events)
         else:
