@@ -1,30 +1,27 @@
-# Minimal MA-PFN example
+# Minimal MA-EFN example
 
 This repository is a compact, runnable implementation of the Metric-Aware
-Particle Flow Network (MA-PFN) used to regress the Energy Mover's Distance
-(EMD). It trains MA-PFN alongside a matched, unconstrained Particle Flow
-Network (PFN), then compares their held-out accuracy and metric properties.
+Energy Flow Network (MA-EFN) used to regress the Energy Mover's Distance
+(EMD). It trains MA-EFN alongside a matched, unconstrained Energy Flow
+Network (EFN), then compares their held-out accuracy and metric properties.
 
 ## Model
 
 Both models operate on padded event pairs with particle features
-`(pT, eta, phi, event_id)`. For MA-PFN, the `-1`/`+1` event tag selects one of
-two pools but is set to zero before the shared particle encoder:
+`(pT, eta, phi, event_id)`. The MA-EFN, contains the following components:
 
-- encoder: `4 -> 100 -> 100 -> 64`, with two hidden ReLU activations;
+- encoder (`Sigma`): `4 -> 100 -> 100 -> 64`, with two hidden ReLU activations;
 - pair features: latent sum `Sigma` and signed difference `Delta`;
-- joint head: `128 -> 100 -> 100 -> 100 -> 1`, with hidden ReLUs;
-- symmetric scale: the joint head is evaluated at both `Delta` and `-Delta`
-  and the outputs are averaged;
-- prediction: `mean(abs(Delta)) * softplus(symmetric_scale)`.
+- joint head (`F`): `128 -> 100 -> 100 -> 100 -> 1`, with hidden ReLUs;
+- prediction: `mean(abs(Delta)) * ReLU(F(Sigma + |Delta|))`.
 
 Numerically coincident latent pairs are set explicitly to zero. The resulting
 model enforces non-negativity, zero self-distance, and exchange symmetry.
 Triangle inequality is evaluated empirically rather than imposed by the
 architecture.
 
-At these dimensions, MA-PFN has **50,265** trainable parameters and the matched
-PFN has **43,865**.
+At these dimensions, MA-PFN has **50,065** trainable parameters and the matched
+PFN has **43,765**.
 
 ## Data availability
 
@@ -84,7 +81,7 @@ batch size 1,024, AdamW with learning rate `1e-4` and zero weight decay, seed
 23,411, and the objective
 
 ```text
-MAPE + 0.25 * MAE / 90 GeV.
+MAPE + 0.75 * MAE / 90 GeV.
 ```
 
 For a short command-line run, limit the workloads explicitly:
