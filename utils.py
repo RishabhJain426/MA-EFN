@@ -325,14 +325,9 @@ def load_checkpoint(path: Path, device: torch.device) -> nn.Module:
         checkpoint = torch.load(path, map_location="cpu")
     architecture = checkpoint["architecture"]
     if architecture == "joint":
-        model_class: type[nn.Module] = MAPFN
-    elif architecture in {"baseline", "pfn"}:
-        model_class = PFN
-    elif architecture == "ma_pfn":
-        raise ValueError(
-            "This is a legacy factorized MA-PFN checkpoint and is incompatible "
-            "with the selected symmetric joint architecture"
-        )
+        model_class: type[nn.Module] = MAEFN
+    elif architecture in {"baseline", "efn"}:
+        model_class = EFN
     else:
         raise ValueError(f"Unsupported checkpoint architecture: {architecture}")
     model = model_class(**checkpoint["model_kwargs"])
@@ -1308,10 +1303,10 @@ def run_workflow(config: WorkflowConfig) -> dict:
 
 
 def parse_args() -> WorkflowConfig:
-    """Parse the command-line interface used by ``ma_pfn_demo.py``."""
+    """Parse the command-line interface used by ``ma_efn_demo.py``."""
 
     parser = argparse.ArgumentParser(
-        description="Train and benchmark a minimal MA-PFN and stock-PFN comparison."
+        description="Train and benchmark a minimal MA-EFN and stock-EFN comparison."
     )
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
