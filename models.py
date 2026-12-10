@@ -91,9 +91,8 @@ class MAEFN(nn.Module):
 
     The shared particle encoder produces one latent vector per event.  A joint
     head sees the latent sum and signed difference in both event orientations.
-    Averaging those two evaluations makes exchange symmetry exact without
-    discarding sign information.  The mean absolute latent separation gives
-    exact zero self-distance, and softplus makes predictions non-negative.
+     The mean absolute latent separation gives
+    exact zero self-distance, and ReLU makes predictions non-negative.
 
     Triangle inequality is evaluated empirically rather than enforced by this
     architecture.
