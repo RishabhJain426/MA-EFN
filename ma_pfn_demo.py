@@ -16,10 +16,10 @@
 # ---
 
 # %% [markdown]
-# # Minimal MA-PFN versus PFN example
+# # Minimal MA-EFN versus EFN example
 #
-# This notebook trains a metric-aware particle flow network (MA-PFN) and a
-# stock PFN under identical conditions, then compares held-out EMD regression
+# This notebook trains a metric-aware particle flow network (MA-EFN) and a
+# stock EFN under identical conditions, then compares held-out EMD regression
 # and four metric properties: non-negativity, identity, symmetry, and the
 # triangle inequality.
 #
@@ -38,7 +38,7 @@ import torch
 import matplotlib.pyplot as plt
 from torch.nn import functional as F
 
-from models import MAPFN, PFN
+from models import MAEFN, EFN
 from utils import (
     WorkflowConfig,
     benchmark_inference_throughput,
@@ -53,17 +53,16 @@ from IPython.display import Image as NotebookImage, display
 
 
 # %% [markdown]
-# ## What changes in MA-PFN?
+# ## What changes in MA-EFN?
 #
-# Both networks use the same kind of particle-level encoder. The stock PFN
+# Both networks use the same kind of particle-level encoder. The stock EFN
 # feeds the event-identity tag into that encoder, sums every particle embedding,
-# and applies an unconstrained regression head. MA-PFN makes four changes:
+# and applies an unconstrained regression head. MA-EFN makes three changes:
 #
-# 1. the `-1`/`+1` tag selects a pool but is zeroed before particle encoding;
-# 2. one joint head receives the latent sum and the *signed* difference;
-# 3. the head is evaluated in both event orientations and those outputs are
-#    averaged; and
-# 4. a softplus scale is multiplied by the mean absolute latent separation.
+# 1. one joint head receives the latent sum and the *signed* difference;
+# 2. the head is evaluated in both event orientations and those outputs are
+#    combined; and
+# 3. a ReLU scale is multiplied by the mean absolute latent separation.
 
 # %% [markdown]
 # ## Configure the demonstration
@@ -93,7 +92,7 @@ config = WorkflowConfig(
     learning_rate=1e-3,  # release scale: 1e-4
     weight_decay=0.0,    # matched production setting
     loss="hybrid",
-    mae_weight=0.25,     # matched production setting
+    mae_weight=0.75,     # matched production setting
     mae_scale=90.0,      # GeV; makes the MAE contribution dimensionless
     num_workers=0,
     preload=False,       # True is faster if the selected arrays fit in host RAM
@@ -117,7 +116,7 @@ throughput_repetitions = 3
 # ## Find the full data—or extract its tutorial subset
 #
 # If all six release arrays exist in `data/`, the notebook uses them.
-# Otherwise, it extracts `ma_pfn_tutorial.npz` under
+# Otherwise, it extracts `ma_efn_tutorial.npz` under
 # `results_notebook/tutorial_data/`. The archive selects 448/64/64 real
 # source events from the released event-disjoint train/validation/test splits,
 # retains every unordered pair among them, and copies the corresponding exact
@@ -155,61 +154,90 @@ display({
 # %% [markdown]
 # ## The architecture change, in code
 #
-# These two functions spell out the important operations in the stock PFN and
-# MA-PFN forward passes. The reusable model classes in `models.py` organize the
+# These two functions spell out the important operations in the stock EFN and
+# MA-EFN forward passes. The reusable model classes in `models.py` organize the
 # same operations for training.
 
 # %%
-def stock_pfn_forward(model: PFN, tagged_pairs: torch.Tensor) -> torch.Tensor:
-    """Stock PFN: encode tagged particles, sum once, use a free regression head."""
+def stock_efn_forward(model: EFN, x: torch.Tensor) -> torch.Tensor:
+    zs = x[..., 0]
+    x = x[..., 1:]
+    x = F.relu(model.phi_fc1(x))
+    x = F.relu(model.phi_fc2(x))
+    x = self.phi_fc3(x) * zs.unsqueeze(2)# (N, P, L)
+    x = (x).sum(dim=1)
+    
+    x = F.relu(model.f_fc1(x))
+    x = F.relu(model.f_fc2(x))
+    x = F.relu(model.f_fc3(x))
+    x = self.f_fc4(x)
+    return x[:, 0]
 
-    valid_particle = (tagged_pairs[..., :3].abs().sum(dim=-1) > 0).unsqueeze(-1)
-    phi = F.relu(model.phi_fc1(tagged_pairs))
-    phi = F.relu(model.phi_fc2(phi))
-    phi = model.phi_fc3(phi) * valid_particle
-    pooled_pair = phi.sum(dim=1)
 
-    prediction = F.relu(model.f_fc1(pooled_pair))
-    prediction = F.relu(model.f_fc2(prediction))
-    prediction = F.relu(model.f_fc3(prediction))
-    return model.f_fc4(prediction)[:, 0]
+def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tensor:
+    """Exchange-symmetrized joint-head MA-EFN used by the release model.
 
+    The shared particle encoder produces one latent vector per event.  A joint
+    head sees the latent sum and signed difference in both event orientations.
+    The mean absolute latent separation gives exact zero self-distance, and ReLU makes predictions non-negative.
 
-def metric_aware_forward(model: MAPFN, tagged_pairs: torch.Tensor) -> torch.Tensor:
-    """MA-PFN: pool events separately and constrain how their latents interact."""
+    Triangle inequality is evaluated empirically rather than enforced by this
+    architecture.
+    """
 
-    valid_particle = (tagged_pairs[..., :3].abs().sum(dim=-1) > 0).unsqueeze(-1)
-    event_id = tagged_pairs[..., 3:4]
-    kinematics = tagged_pairs.clone()
-    kinematics[..., 3] = 0.0  # tag chooses a pool; the encoder cannot learn it
+    def _particle_features(self, inputs: torch.Tensor) -> torch.Tensor:
+        """Encode particles without learning the event-identity tag."""
 
-    phi = F.relu(model.phi_fc1(kinematics))
-    phi = F.relu(model.phi_fc2(phi))
-    phi = model.phi_fc3(phi) * valid_particle
-    first = (phi * (event_id == -1)).sum(dim=1)
-    second = (phi * (event_id == 1)).sum(dim=1)
+        kinematics = inputs.clone()
+        zs = kinematics[..., 0]
+        kinematics = kinematics[..., 1:3]
 
-    latent_sum = first + second
-    latent_difference = first - second
+        features = F.relu(self.phi_fc1(kinematics))
+        features = F.relu(self.phi_fc2(features))
+        return self.phi_fc3(features) * zs.unsqueeze(2)
 
-    def joint_log_scale(difference: torch.Tensor) -> torch.Tensor:
-        features = torch.cat((latent_sum, difference), dim=1)
-        features = F.relu(model.f_joint1(features))
-        features = F.relu(model.f_joint2(features))
-        features = F.relu(model.f_joint3(features))
-        return model.f_joint4(features)[:, 0]
+    def encode_events(self, inputs: torch.Tensor) -> torch.Tensor:
+        """Encode each unpaired event once for reuse across many pairs."""
 
-    # Swapping the events negates only the signed difference. Averaging the two
-    # orientations therefore makes the learned scale exactly symmetric.
-    symmetric_log_scale = 0.5 * (
-        joint_log_scale(latent_difference)
-        + joint_log_scale(-latent_difference)
-    )
-    latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
-    prediction = latent_separation * F.softplus(symmetric_log_scale)
+        return torch.sum(self._particle_features(inputs), dim=1)
 
-    identical = torch.isclose(first, second, rtol=1e-5, atol=1e-6).all(dim=1)
-    return torch.where(identical, torch.zeros_like(prediction), prediction)
+    def event_latents(self, inputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        if inputs.shape[-1] != 4:
+            raise ValueError("Paired inputs must include an event-identity tag")
+        event_id = inputs[..., 3:4]
+        features = self._particle_features(inputs)
+        first = torch.sum(features * (event_id == -1), dim=1)
+        second = torch.sum(features * (event_id == 1), dim=1)
+        return first, second
+
+    def pairwise_from_latents(
+        self, first: torch.Tensor, second: torch.Tensor
+    ) -> torch.Tensor:
+        """Score aligned pairs of cached event latents."""
+
+        latent_sum = first + second
+        latent_difference = first - second
+        identical = torch.isclose(
+            first, second, rtol=1e-5, atol=1e-6
+        ).all(dim=1)
+
+        latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
+        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference)))
+        
+        return torch.where(identical, torch.zeros_like(prediction), prediction)
+
+    def joint_head(
+        self, latent_sum: torch.Tensor, latent_difference: torch.Tensor
+    ) -> torch.Tensor:
+        """Return the learned log scale for one signed event orientation."""
+
+        features = torch.cat((latent_sum, latent_difference), dim=1)
+        features = F.relu(self.f_joint1(features))
+        features = F.relu(self.f_joint2(features))
+        features = F.relu(self.f_joint3(features))
+        return self.f_joint4(features)[:, 0]
+
+    return model.pairwise_from_latents(*model.event_latents(inputs))
 
 
 # %% [markdown]
@@ -229,7 +257,7 @@ def metric_aware_forward(model: MAPFN, tagged_pairs: torch.Tensor) -> torch.Tens
 # $$
 #
 # Dividing MAE by the fixed energy scale $s$ makes that term dimensionless.
-# The tutorial uses the matched production values $\lambda=0.25$ and
+# The tutorial uses the matched production values $\lambda=0.75$ and
 # $s=90\ \mathrm{GeV}$. Training, checkpoint selection, and early stopping use
 # the combined objective, while MAPE and MAE remain visible diagnostics.
 
