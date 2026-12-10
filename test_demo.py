@@ -1,4 +1,4 @@
-"""Fast regression tests for the runnable MA-PFN tutorial."""
+"""Fast regression tests for the runnable MA-EFN tutorial."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 import numpy as np
 import torch
 
-from models import HybridEMDLoss, MAPFN, PFN
+from models import HybridEMDLoss, MAEFN, EFN
 from utils import (
     TUTORIAL_SUBSET_FILENAME,
     WorkflowConfig,
@@ -115,18 +115,18 @@ class ModelTests(unittest.TestCase):
             "phi_hidden_dim": 100,
             "f_hidden_dim": 100,
         }
-        ma_pfn_parameters = sum(
-            parameter.numel() for parameter in MAPFN(**kwargs).parameters()
+        ma_efn_parameters = sum(
+            parameter.numel() for parameter in MAEFN(**kwargs).parameters()
         )
-        pfn_parameters = sum(
-            parameter.numel() for parameter in PFN(**kwargs).parameters()
+        efn_parameters = sum(
+            parameter.numel() for parameter in EFN(**kwargs).parameters()
         )
-        self.assertEqual(ma_pfn_parameters, 50_265)
-        self.assertEqual(pfn_parameters, 43_865)
+        self.assertEqual(ma_efn_parameters, 50_065)
+        self.assertEqual(efn_parameters, 43_765)
 
-    def test_ma_pfn_structural_properties(self) -> None:
+    def test_ma_efn_structural_properties(self) -> None:
         torch.manual_seed(23411)
-        model = MAPFN(4, 5, 7, 9).eval()
+        model = MAEFN(4, 5, 7, 9).eval()
         first = torch.randn(16, 5)
         second = torch.randn(16, 5)
 
@@ -148,14 +148,14 @@ class ModelTests(unittest.TestCase):
             "phi_hidden_dim": 7,
             "f_hidden_dim": 9,
         }
-        expected = MAPFN(**kwargs).eval()
+        expected = MAEFN(**kwargs).eval()
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "joint.pt"
             torch.save(
                 {
                     "format_version": 2,
                     "architecture": "joint",
-                    "model_name": "ma_pfn",
+                    "model_name": "ma_efn",
                     "model_kwargs": kwargs,
                     "model_state_dict": expected.state_dict(),
                 },
@@ -163,7 +163,7 @@ class ModelTests(unittest.TestCase):
             )
             loaded = load_checkpoint(path, torch.device("cpu"))
 
-        self.assertIsInstance(loaded, MAPFN)
+        self.assertIsInstance(loaded, MAEFN)
         for expected_parameter, loaded_parameter in zip(
             expected.parameters(), loaded.parameters()
         ):
@@ -192,10 +192,10 @@ class ModelTests(unittest.TestCase):
         first = torch.from_numpy(first_numpy)
         second = torch.from_numpy(second_numpy)
 
-        for model in (MAPFN(4, 5, 7, 9), PFN(4, 5, 7, 9)):
+        for model in (MAEFN(4, 5, 7, 9), EFN(4, 5, 7, 9)):
             model.eval()
             with torch.inference_mode():
-                if isinstance(model, MAPFN):
+                if isinstance(model, MAEFN):
                     first_latents = second_latents = model.encode_events(event_tensor)
                 else:
                     first_latents = model.encode_events(event_tensor, event_id=-1.0)
