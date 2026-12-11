@@ -20,8 +20,8 @@ model enforces non-negativity, zero self-distance, and exchange symmetry.
 Triangle inequality is evaluated empirically rather than imposed by the
 architecture.
 
-At these dimensions, MA-PFN has **50,065** trainable parameters and the matched
-PFN has **43,765**.
+At these dimensions, MA-EFN has **50,065** trainable parameters and the matched
+EFN has **43,765**.
 
 ## Data availability
 
@@ -29,7 +29,7 @@ The full event-disjoint training, validation, and test arrays are available to
 reviewers through the anonymous data-access link accompanying the submission.
 They will be released publicly after peer review.
 
-No download is needed for the tutorial: `ma_pfn_tutorial.npz` contains a
+No download is needed for the tutorial: `ma_efn_tutorial.npz` contains a
 bundled subset of the real event pairs and exact EMD targets. The notebook
 extracts it automatically when full arrays are not present.
 
@@ -63,7 +63,7 @@ python -m pip install -r requirements.txt
 
 For GPU training, install the PyTorch build appropriate for your CUDA version.
 
-Open `ma_pfn_demo.ipynb` and run all cells for the shortest introduction. Its
+Open `ma_efn_demo.ipynb` and run all cells for the shortest introduction. Its
 defaults are intentionally smaller than the paper configuration and use the
 bundled data subset while the full dataset is unavailable.
 
@@ -132,7 +132,7 @@ tensor path instead.
 
 ## Contributing
 
-When editing the tutorial, change `ma_pfn_demo.py` and regenerate the notebook:
+When editing the tutorial, change `ma_efn_demo.py` and regenerate the notebook:
 
 ```bash
 python make_notebook.py
