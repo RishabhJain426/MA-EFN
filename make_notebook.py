@@ -13,7 +13,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parent
-NOTEBOOK = ROOT / "ma_pfn_demo.ipynb"
+NOTEBOOK = ROOT / "ma_efn_demo.ipynb"
 
 
 def main() -> None:
@@ -24,7 +24,7 @@ def main() -> None:
             "Jupytext is required; install it with `python -m pip install jupytext`."
         ) from exc
 
-    with tempfile.TemporaryDirectory(prefix="ma-pfn-jupyter-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="ma-efn-jupyter-") as temp_dir:
         environment = os.environ.copy()
         environment.setdefault("JUPYTER_CONFIG_DIR", temp_dir)
         environment.setdefault("JUPYTER_DATA_DIR", temp_dir)
@@ -38,8 +38,8 @@ def main() -> None:
                 "--to",
                 "ipynb",
                 "--output",
-                "ma_pfn_demo.ipynb",
-                "ma_pfn_demo.py",
+                "ma_efn_demo.ipynb",
+                "ma_efn_demo.py",
             ],
             cwd=ROOT,
             env=environment,
@@ -57,7 +57,7 @@ def main() -> None:
             cell["execution_count"] = None
             cell["outputs"] = []
     NOTEBOOK.write_text(json.dumps(notebook, indent=1, ensure_ascii=False) + "\n")
-    print("Generated ma_pfn_demo.ipynb from ma_pfn_demo.py with Jupytext")
+    print("Generated ma_efn_demo.ipynb from ma_efn_demo.py with Jupytext")
 
 
 if __name__ == "__main__":
