@@ -140,7 +140,7 @@ class MAEFN(nn.Module):
         self, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
     ) -> torch.Tensor:
         """Score aligned pairs of cached event latents."""
-        event_id = inputs[..., 3:4]
+        event_id = inputs[..., 3]
         zs = inputs[..., 0]
 
         latent_sum = first + second
