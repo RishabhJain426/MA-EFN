@@ -530,6 +530,8 @@ class EventLatentCache:
 
     first_role: torch.Tensor
     second_role: torch.Tensor
+    first_z: torch.Tensor
+    second_z: torch.Tensor
     encoding_passes: int
 
 
