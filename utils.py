@@ -422,7 +422,7 @@ def prepare_demo_data(
     if reusable:
         metadata = json.loads(metadata_path.read_text())
         reusable = (
-            metadata.get("format") == "ma-pfn-real-tutorial-subset"
+            metadata.get("format") == "ma-efn-real-tutorial-subset"
             and metadata.get("version") == 4
         )
     if not reusable:
