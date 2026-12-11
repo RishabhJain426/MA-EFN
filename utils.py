@@ -261,7 +261,7 @@ def train_one_model(
                     "description": loss_fn.description,
                 },
                 "model_kwargs": {
-                    "input_dim": 4,
+                    "input_dim": 2,
                     "latent_dim": config.latent_dim,
                     "phi_hidden_dim": config.phi_hidden_dim,
                     "f_hidden_dim": config.f_hidden_dim,
