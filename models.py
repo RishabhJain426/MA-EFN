@@ -176,16 +176,16 @@ class MAEFN(nn.Module):
 
 
 class EFN(nn.Module):
-    def __init__(self, input_dim, L, phi_hidden_dim, f_hidden_dim):
+    def __init__(self, input_dim, latent_dim, phi_hidden_dim, f_hidden_dim):
         super(EFN, self).__init__()
         self.phi_fc1 = ParticleLevelLinear(input_dim, phi_hidden_dim)
         self.phi_fc2 = ParticleLevelLinear(phi_hidden_dim, phi_hidden_dim)
-        self.phi_fc3 = ParticleLevelLinear(phi_hidden_dim, L)
-        self.f_fc1 = nn.Linear(L, f_hidden_dim)
+        self.phi_fc3 = ParticleLevelLinear(phi_hidden_dim, latent_dim)
+        self.f_fc1 = nn.Linear(latent_dim, f_hidden_dim)
         self.f_fc2 = nn.Linear(f_hidden_dim, f_hidden_dim)
         self.f_fc3 = nn.Linear(f_hidden_dim, f_hidden_dim)
         self.f_fc4 = nn.Linear(f_hidden_dim, 1)
-        print("EFN initialized with input_dim:", input_dim, "L:", L, "phi_hidden_dim:", phi_hidden_dim, "f_hidden_dim:", f_hidden_dim, "output_dim:", 1)
+        print("EFN initialized with input_dim:", input_dim, "L:", latent_dim, "phi_hidden_dim:", phi_hidden_dim, "f_hidden_dim:", f_hidden_dim, "output_dim:", 1)
         print("Total number of parameters:", sum(p.numel() for p in self.parameters() if p.requires_grad))
 
     def forward(self, x):
