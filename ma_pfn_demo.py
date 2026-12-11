@@ -211,9 +211,11 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         return first, second
 
     def pairwise_from_latents(
-        self, first: torch.Tensor, second: torch.Tensor
+        self, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
     ) -> torch.Tensor:
         """Score aligned pairs of cached event latents."""
+        event_id = inputs[..., 3:4]
+        zs = inputs[..., 0]
 
         latent_sum = first + second
         latent_difference = first - second
@@ -222,7 +224,7 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         ).all(dim=1)
 
         latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
-        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference)))
+        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference))) + torch.abs(torch.sum(zs[event_id == 1]) - torch.sum(zs[event_id == -1]))
         
         return torch.where(identical, torch.zeros_like(prediction), prediction)
 
@@ -237,7 +239,7 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         features = F.relu(self.f_joint3(features))
         return self.f_joint4(features)[:, 0]
 
-    return model.pairwise_from_latents(*model.event_latents(inputs))
+    return model.pairwise_from_latents(*model.event_latents(inputs), inputs)
 
 
 # %% [markdown]
