@@ -26,13 +26,13 @@ ROOT = Path(__file__).resolve().parent
 
 class TutorialDataTests(unittest.TestCase):
     def test_bundled_archive_filename(self) -> None:
-        self.assertEqual(TUTORIAL_SUBSET_FILENAME, "ma_pfn_tutorial.npz")
+        self.assertEqual(TUTORIAL_SUBSET_FILENAME, "ma_efn_tutorial.npz")
 
     def test_bundled_archive_metadata(self) -> None:
-        archive_path = ROOT / "ma_pfn_tutorial.npz"
+        archive_path = ROOT / "ma_efn_tutorial.npz"
         with np.load(archive_path, allow_pickle=False) as archive:
             metadata = json.loads(str(archive["metadata_json"]))
-        self.assertEqual(metadata["format"], "ma-pfn-real-tutorial-subset")
+        self.assertEqual(metadata["format"], "ma-efn-real-tutorial-subset")
         self.assertEqual(metadata["version"], 4)
         self.assertEqual(
             set(metadata),
@@ -175,7 +175,7 @@ class ModelTests(unittest.TestCase):
             torch.save(
                 {
                     "format_version": 1,
-                    "architecture": "ma_pfn",
+                    "architecture": "ma_efn",
                     "model_kwargs": {},
                     "model_state_dict": {},
                 },
