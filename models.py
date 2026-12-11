@@ -150,7 +150,13 @@ class MAEFN(nn.Module):
         ).all(dim=1)
 
         latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
-        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference))) + torch.abs(torch.sum(zs[event_id == 1]) - torch.sum(zs[event_id == -1]))
+
+        z_first = torch.sum(zs * (event_id == -1), dim=1)
+        z_second = torch.sum(zs * (event_id == 1), dim=1)
+        
+        z_difference = torch.abs(z_second - z_first)
+        
+        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference))) + z_difference
         
         return torch.where(identical, torch.zeros_like(prediction), prediction)
 
