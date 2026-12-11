@@ -190,7 +190,7 @@ class EFN(nn.Module):
 
     def forward(self, x):
         zs = x[..., 0]
-        x = x[..., 1:]
+        x = x[..., 1:3]
         x = F.relu(self.phi_fc1(x))
         x = F.relu(self.phi_fc2(x))
         x = self.phi_fc3(x) * zs.unsqueeze(2)# (N, P, L)
