@@ -164,13 +164,13 @@ def stock_efn_forward(model: EFN, x: torch.Tensor) -> torch.Tensor:
     x = x[..., 1:]
     x = F.relu(model.phi_fc1(x))
     x = F.relu(model.phi_fc2(x))
-    x = self.phi_fc3(x) * zs.unsqueeze(2)# (N, P, L)
+    x = model.phi_fc3(x) * zs.unsqueeze(2)# (N, P, L)
     x = (x).sum(dim=1)
     
     x = F.relu(model.f_fc1(x))
     x = F.relu(model.f_fc2(x))
     x = F.relu(model.f_fc3(x))
-    x = self.f_fc4(x)
+    x = model.f_fc4(x)
     return x[:, 0]
 
 
@@ -178,7 +178,7 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
     """Exchange-symmetrized joint-head MA-EFN used by the release model.
 
     The shared particle encoder produces one latent vector per event.  A joint
-    head sees the latent sum and signed difference in both event orientations.
+    head sees the latent sum and absolute value of latent difference difference.
     The mean absolute latent separation gives exact zero self-distance, and ReLU makes predictions non-negative.
 
     Triangle inequality is evaluated empirically rather than enforced by this
@@ -194,24 +194,24 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
 
         features = F.relu(model.phi_fc1(kinematics))
         features = F.relu(model.phi_fc2(features))
-        return self.phi_fc3(features) * zs.unsqueeze(2)
+        return model.phi_fc3(features) * zs.unsqueeze(2)
 
-    def encode_events(inputs: torch.Tensor) -> torch.Tensor:
+    def encode_events(model, inputs: torch.Tensor) -> torch.Tensor:
         """Encode each unpaired event once for reuse across many pairs."""
 
-        return torch.sum(_particle_features(inputs), dim=1)
+        return torch.sum(_particle_features(model, inputs), dim=1)
 
-    def event_latents(inputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def event_latents(model, inputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs.shape[-1] != 4:
             raise ValueError("Paired inputs must include an event-identity tag")
         event_id = inputs[..., 3:4]
-        features = _particle_features(inputs)
+        features = _particle_features(model, inputs)
         first = torch.sum(features * (event_id == -1), dim=1)
         second = torch.sum(features * (event_id == 1), dim=1)
         return first, second
 
     def pairwise_from_latents(
-        first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
+        model, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
     ) -> torch.Tensor:
         """Score aligned pairs of cached event latents."""
         event_id = inputs[..., 3:4]
@@ -224,7 +224,13 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         ).all(dim=1)
 
         latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
-        prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference))) + torch.abs(torch.sum(zs[event_id == 1]) - torch.sum(zs[event_id == -1]))
+
+        z_first = torch.sum(zs * (event_id == -1), dim=1)
+        z_second = torch.sum(zs * (event_id == 1), dim=1)
+        
+        z_difference = torch.abs(z_second - z_first)
+        
+        prediction = latent_separation * F.relu(joint_head(model, latent_sum, torch.abs(latent_difference))) + z_difference
         
         return torch.where(identical, torch.zeros_like(prediction), prediction)
 
@@ -237,9 +243,9 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         features = F.relu(model.f_joint1(features))
         features = F.relu(model.f_joint2(features))
         features = F.relu(model.f_joint3(features))
-        return self.f_joint4(features)[:, 0]
+        return model.f_joint4(features)[:, 0]
 
-    return pairwise_from_latents(*event_latents(inputs), inputs)
+    return pairwise_from_latents(model, *event_latents(model, tagged_pairs), tagged_pairs)
 
 
 # %% [markdown]
