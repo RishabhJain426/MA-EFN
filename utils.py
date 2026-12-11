@@ -65,7 +65,7 @@ def make_model(name: str, config: WorkflowConfig) -> nn.Module:
         raise ValueError(f"Unknown model name: {name}")
     model_class: type[nn.Module] = MAEFN if name == "ma_efn" else EFN
     return model_class(
-        input_dim=4,
+        input_dim=2,
         latent_dim=config.latent_dim,
         phi_hidden_dim=config.phi_hidden_dim,
         f_hidden_dim=config.f_hidden_dim,
@@ -361,7 +361,7 @@ def _validated_subset_metadata(archive: np.lib.npyio.NpzFile) -> dict:
             "Tutorial subset archive is missing: " + ", ".join(sorted(missing))
         )
     metadata = json.loads(str(archive["metadata_json"]))
-    if metadata.get("format") != "ma-efn-real-tutorial-subset":
+    if metadata.get("format") != "ma-pfn-real-tutorial-subset":
         raise ValueError("Unrecognized tutorial subset format")
     for split in DATA_SPLITS:
         features = archive[f"{split}_features"]
@@ -1240,6 +1240,22 @@ def run_workflow(config: WorkflowConfig) -> dict:
     config.data_dir = Path(config.data_dir)
     config.output_dir = Path(config.output_dir)
     config.output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Automatically prepare data if the six release arrays are unavailable.
+
+    data_info = prepare_demo_data(
+        requested_dir=config.data_dir,
+        fallback_dir=Path(__file__).resolve().parent / "data",
+    )
+
+    config.data_dir = Path(data_info["data_dir"])
+    print(f"Data source: {data_info['kind']}")
+    print(f"Data description: {data_info['description']}")
+
+    if data_info["kind"] == "real_tutorial_subset":
+
+        print(f"Tutorial subset extracted: {data_info['extracted']}")
+    
     device = select_device(config.device)
     if device.type == "cpu" and config.cpu_threads is not None:
         torch.set_num_threads(config.cpu_threads)
