@@ -316,7 +316,7 @@ display({
 # 4. gathers two cached latents per requested pair and evaluate only the pair
 #    head with `model.pairwise_from_latents`.
 #
-# MA-PFN needs one shared latent per event because its encoder does not learn the
+# MA-EFN needs one shared latent per event because its encoder does not learn the
 # event tag. The stock PFN encoder does learn that tag, so it caches each event
 # twice: once for its `-1` (first-event) role and once for its `+1`
 # (second-event) role. Set the option to `False` to exercise the slower legacy
@@ -364,10 +364,6 @@ display(NotebookImage(filename=str(config.output_dir / "metric_benchmarks.png"))
 # %% [markdown]
 # ## Build and use the latent cache explicitly
 #
-# MA-PFN encodes every unique event once. The stock PFN has learned the event
-# tag, so the same event has one latent for the first (`-1`) role and another
-# for the second (`+1`) role. Pair inference is then just two indexed gathers
-# followed by the small regression head.
 
 # %%
 def cache_events_explicitly(
@@ -375,7 +371,7 @@ def cache_events_explicitly(
     event_tensor: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor, int]:
     with torch.inference_mode():
-        if isinstance(model, MAPFN):
+        if isinstance(model, MAEFN):
             shared = model.encode_events(event_tensor)
             return shared, shared, 1
         first_role = model.encode_events(event_tensor, event_id=-1.0)
@@ -405,7 +401,7 @@ first_indices = torch.tensor([0, 0, 1, 2, 3, 5, 8, 13], device=device)
 second_indices = torch.tensor([1, 2, 3, 4, 5, 8, 13, 21], device=device)
 
 cache_summary = {}
-for name, label in (("ma_pfn", "MA-PFN"), ("pfn", "PFN")):
+for name, label in (("ma_efn", "MA-EFN"), ("efn", "EFN")):
     model = load_checkpoint(config.output_dir / name / "best_model.pt", device)
     cache = cache_events_explicitly(model, event_tensor)
     cached = score_cached_pairs_explicitly(
