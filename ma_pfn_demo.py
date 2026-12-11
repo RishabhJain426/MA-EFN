@@ -185,33 +185,33 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
     architecture.
     """
 
-    def _particle_features(self, inputs: torch.Tensor) -> torch.Tensor:
+    def _particle_features(model, inputs: torch.Tensor) -> torch.Tensor:
         """Encode particles without learning the event-identity tag."""
 
         kinematics = inputs.clone()
         zs = kinematics[..., 0]
         kinematics = kinematics[..., 1:3]
 
-        features = F.relu(self.phi_fc1(kinematics))
-        features = F.relu(self.phi_fc2(features))
+        features = F.relu(model.phi_fc1(kinematics))
+        features = F.relu(model.phi_fc2(features))
         return self.phi_fc3(features) * zs.unsqueeze(2)
 
-    def encode_events(self, inputs: torch.Tensor) -> torch.Tensor:
+    def encode_events(inputs: torch.Tensor) -> torch.Tensor:
         """Encode each unpaired event once for reuse across many pairs."""
 
-        return torch.sum(self._particle_features(inputs), dim=1)
+        return torch.sum(_particle_features(inputs), dim=1)
 
-    def event_latents(self, inputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def event_latents(inputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs.shape[-1] != 4:
             raise ValueError("Paired inputs must include an event-identity tag")
         event_id = inputs[..., 3:4]
-        features = self._particle_features(inputs)
+        features = _particle_features(inputs)
         first = torch.sum(features * (event_id == -1), dim=1)
         second = torch.sum(features * (event_id == 1), dim=1)
         return first, second
 
     def pairwise_from_latents(
-        self, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
+        first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
     ) -> torch.Tensor:
         """Score aligned pairs of cached event latents."""
         event_id = inputs[..., 3:4]
@@ -229,17 +229,17 @@ def metric_aware_forward(model: MAEFN, tagged_pairs: torch.Tensor) -> torch.Tens
         return torch.where(identical, torch.zeros_like(prediction), prediction)
 
     def joint_head(
-        self, latent_sum: torch.Tensor, latent_difference: torch.Tensor
+        model, latent_sum: torch.Tensor, latent_difference: torch.Tensor
     ) -> torch.Tensor:
         """Return the learned log scale for one signed event orientation."""
 
         features = torch.cat((latent_sum, latent_difference), dim=1)
-        features = F.relu(self.f_joint1(features))
-        features = F.relu(self.f_joint2(features))
-        features = F.relu(self.f_joint3(features))
+        features = F.relu(model.f_joint1(features))
+        features = F.relu(model.f_joint2(features))
+        features = F.relu(model.f_joint3(features))
         return self.f_joint4(features)[:, 0]
 
-    return model.pairwise_from_latents(*model.event_latents(inputs), inputs)
+    return pairwise_from_latents(*event_latents(inputs), inputs)
 
 
 # %% [markdown]
