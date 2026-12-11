@@ -23,7 +23,7 @@ MODEL_LABELS = {"ma_efn": "MA-EFN", "efn": "EFN"}
 MODEL_COLORS = {"ma_efn": "#0072B2", "efn": "#D55E00"}
 MODEL_ARCHITECTURES = {"ma_efn": "joint", "efn": "baseline"}
 DATA_SPLITS = ("train", "val", "test")
-TUTORIAL_SUBSET_FILENAME = "ma_pfn_tutorial.npz"
+TUTORIAL_SUBSET_FILENAME = "ma_efn_tutorial.npz"
 
 
 @dataclass
@@ -361,7 +361,7 @@ def _validated_subset_metadata(archive: np.lib.npyio.NpzFile) -> dict:
             "Tutorial subset archive is missing: " + ", ".join(sorted(missing))
         )
     metadata = json.loads(str(archive["metadata_json"]))
-    if metadata.get("format") != "ma-pfn-real-tutorial-subset":
+    if metadata.get("format") != "ma-efn-real-tutorial-subset":
         raise ValueError("Unrecognized tutorial subset format")
     for split in DATA_SPLITS:
         features = archive[f"{split}_features"]
