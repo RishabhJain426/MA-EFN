@@ -137,11 +137,9 @@ class MAEFN(nn.Module):
         return first, second
 
     def pairwise_from_latents(
-        self, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor
+        self, first: torch.Tensor, second: torch.Tensor, inputs: torch.Tensor, first_z: torch.Tensor, second_z: torch.Tensor
     ) -> torch.Tensor:
         """Score aligned pairs of cached event latents."""
-        event_id = inputs[..., 3]
-        zs = inputs[..., 0]
 
         latent_sum = first + second
         latent_difference = first - second
@@ -150,11 +148,7 @@ class MAEFN(nn.Module):
         ).all(dim=1)
 
         latent_separation = torch.mean(torch.abs(latent_difference), dim=1)
-
-        z_first = torch.sum(zs * (event_id == -1), dim=1)
-        z_second = torch.sum(zs * (event_id == 1), dim=1)
-        
-        z_difference = torch.abs(z_second - z_first)
+        z_difference = torch.abs(second_z - first_z)
         
         prediction = latent_separation * F.relu(self.joint_head(latent_sum, torch.abs(latent_difference))) + z_difference
         
@@ -172,7 +166,17 @@ class MAEFN(nn.Module):
         return self.f_joint4(features)[:, 0]
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        return self.pairwise_from_latents(*self.event_latents(inputs), inputs)
+         first, second = self.event_latents(inputs)
+         event_id = inputs[..., 3]
+
+         zs = inputs[..., 0]
+
+         first_z = torch.sum(
+             zs * (event_id == -1), dim=1)
+         second_z = torch.sum(
+             zs * (event_id == 1), dim=1)
+
+         return self.pairwise_from_latents(first, second, first_z, second_z)
 
 
 class EFN(nn.Module):
