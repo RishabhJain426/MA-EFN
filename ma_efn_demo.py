@@ -29,7 +29,7 @@
 # training-loop, plotting, and command-line machinery.
 
 # %%
-"""Train and benchmark a minimal MA-PFN and stock-PFN comparison."""
+"""Train and benchmark a minimal MA-EFN and stock-EFN comparison."""
 
 from pathlib import Path
 
@@ -324,10 +324,7 @@ display({
 # 4. gathers two cached latents per requested pair and evaluate only the pair
 #    head with `model.pairwise_from_latents`.
 #
-# MA-EFN needs one shared latent per event because its encoder does not learn the
-# event tag. The stock PFN encoder does learn that tag, so it caches each event
-# twice: once for its `-1` (first-event) role and once for its `+1`
-# (second-event) role. Set the option to `False` to exercise the slower legacy
+# Set the option to `False` to exercise the slower legacy
 # path that rebuilds and re-encodes every tagged pair. The explicit cache cell
 # below performs these operations after training.
 
